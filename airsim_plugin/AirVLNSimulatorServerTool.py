@@ -440,8 +440,12 @@ class EventHandler(object):
             if choose_env_exe_paths[index] is None:
                 p_s.append(None)
                 continue
+            elif not os.path.exists(choose_env_exe_paths[index]):
+                print(f"{choose_env_exe_paths[index]} not found ! failed to open scene.")
+                p_s.append(None)
+                continue
             else:
-                subprocess_execute = "bash {}  -RenderOffscreen -NoSound -NoVSync -GraphicsAdapter={} --settings={}".format(
+                subprocess_execute = "bash '{}'  -RenderOffscreen -NoSound -NoVSync -GraphicsAdapter={} --settings='{}'".format(
                     choose_env_exe_paths[index],
                     gpu_id,
                     str(CWD_DIR / 'settings' / str(ports[index]) / 'settings.json'),
@@ -480,9 +484,11 @@ class EventHandler(object):
         scene_id, gpu_id = self.port_to_scene[port]
         env_info = env_exec_path_dict.get(scene_id)
         env_path = os.path.join(args.root_path, env_info['exec_path'], env_info['bash_name'] + '.sh')
-    
+        if not os.path.exists(env_path):
+            print(f"{env_path} not found ! failed to reopen scene.")
+            return
 
-        subprocess_execute = "bash {} -RenderOffscreen -NoSound -NoVSync -GraphicsAdapter={} -settings={} ".format(
+        subprocess_execute = "bash '{}' -RenderOffscreen -NoSound -NoVSync -GraphicsAdapter={} -settings='{}'".format(
                     env_path,
                     gpu_id,
                     str(CWD_DIR / 'settings' / str(port) / 'settings.json'),

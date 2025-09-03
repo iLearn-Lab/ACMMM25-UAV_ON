@@ -233,16 +233,29 @@ for scene in os.listdir(base_root):
 
     if os.path.exists(success_dir):
         all_success_dirs.append(success_dir)
+    else:
+        print(f"Did not find success directory '{success_dir}' for scene '{scene}'")
     if os.path.exists(oracle_dir):
         all_oracle_dirs.append(oracle_dir)
+    else:
+        print(f"Did not find oracle directory '{oracle_dir}' for scene '{scene}'")
     if os.path.exists(fail_dir):
         all_fail_dirs.append(fail_dir)
+    else:
+        print(f"Did not find fail directory '{fail_dir}' for scene '{scene}'")
+
+
+
 
 # ===== Task Count Statistics =====
 success_tasks = sum(count_task_folder(d) for d in all_success_dirs)
 oracle_tasks = sum(count_task_folder(d) for d in all_oracle_dirs)
 fail_tasks = sum(count_task_folder(d) for d in all_fail_dirs)
 total_tasks = success_tasks + oracle_tasks + fail_tasks
+
+if total_tasks == 0:
+    print(f"No tasks found. Make sure you have your log paths set up correctly.")
+    exit(1)
 
 # ===== SR & OSR =====
 sr = success_tasks / total_tasks if total_tasks > 0 else 0
