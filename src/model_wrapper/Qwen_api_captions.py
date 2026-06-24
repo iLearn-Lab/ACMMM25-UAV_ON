@@ -1,10 +1,12 @@
 import base64
 from io import BytesIO
 import traceback
+import os
 from PIL import Image
 import json
 import time
-from openai import AsyncOpenAI
+from openai import OpenAI
+import dashscope
 from dashscope import MultiModalConversation
 import asyncio
 
@@ -16,6 +18,85 @@ def encode_image(image_files):
         encoded_string = base64.b64encode(file).decode("utf-8")
         base_img.append(encoded_string)
     return base_img
+
+
+def _parse_caption_json(raw, expected_count):
+    captions = json.loads(raw)
+    if len(captions) != expected_count:
+        raise ValueError(
+            f"For batch of {expected_count} images, expected {expected_count} captions but got {len(captions)}:\n{captions}"
+        )
+    return captions
+
+
+def _generate_caption_compatible(api_key, base_url, model, system_prompt, user_content, expected_count):
+    client = OpenAI(api_key=api_key, base_url=base_url)
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {
+            "role": "user",
+            "content": [
+                {
+                    "type": "image_url",
+                    "image_url": {"url": item["image"]},
+                }
+                for item in user_content
+            ],
+        },
+    ]
+    response = client.chat.completions.create(
+        model=model,
+        messages=messages,
+        temperature=0,
+    )
+    raw = response.choices[0].message.content.strip()
+    return _parse_caption_json(raw, expected_count)
+
+
+def _response_value(response, key):
+    value = None
+    try:
+        value = getattr(response, key, None)
+    except Exception:
+        value = None
+    if value is None and hasattr(response, "get"):
+        try:
+            value = response.get(key)
+        except Exception:
+            value = None
+    return value
+
+
+def _dashscope_error_summary(response):
+    parts = []
+    for key in ("status_code", "code", "message", "request_id"):
+        value = _response_value(response, key)
+        if value is not None:
+            parts.append(f"{key}={value}")
+    return "; ".join(parts) or repr(response)
+
+
+def _generate_caption_dashscope(api_key, model, system_prompt, user_content, expected_count, base_url=None):
+    old_base_http_api_url = getattr(dashscope, "base_http_api_url", None)
+    if base_url:
+        dashscope.base_http_api_url = base_url
+    try:
+        response = MultiModalConversation.call(
+            api_key=api_key,
+            model=model,
+            messages=[{"role": "system",
+                       "content": [system_prompt]},
+                      {'role': 'user', 'content': user_content}]
+        )
+    finally:
+        if base_url:
+            dashscope.base_http_api_url = old_base_http_api_url
+
+    if not response or "output" not in response or response["output"] is None:
+        raise RuntimeError("DashScope API response missing output: {}".format(_dashscope_error_summary(response)))
+
+    raw = response["output"]["choices"][0]["message"].content[0]["text"].strip()
+    return _parse_caption_json(raw, expected_count)
 
 
 def generate_caption(image_file, temperature=0.7):
@@ -64,33 +145,35 @@ def generate_caption(image_file, temperature=0.7):
                 "content": [system_prompt]},
                 {'role':'user','content': user_content}]
     
+    api_key = os.environ.get("DASHSCOPE_API_KEY") or os.environ.get("DASH_SCOPE_API_KEY")
+    if not api_key:
+        raise RuntimeError("DASHSCOPE_API_KEY or DASH_SCOPE_API_KEY is not set")
+
+    model = os.environ.get("DASHSCOPE_MODEL", "qwen-vl-max")
+    compatible_base_url = os.environ.get("DASHSCOPE_COMPATIBLE_BASE_URL") or os.environ.get("DASH_SCOPE_COMPATIBLE_BASE_URL")
+    native_base_url = os.environ.get("DASHSCOPE_BASE_URL") or os.environ.get("DASH_SCOPE_BASE_URL")
+
     try:
-        response = MultiModalConversation.call(
-            api_key="your_api_key_here",  # 替换为你的 qwen-api
-            model='qwen-vl-max',
-            messages=messages
-        )
-
-        # 检查响应是否为空或结构异常
-        if not response or "output" not in response:
-            raise RuntimeError("DashScope API response is None or missing 'output'")
-
-        # 尝试提取文本内容
-        raw = response["output"]["choices"][0]["message"].content[0]["text"].strip()
-
-        # 解析 JSON 格式
-        captions = json.loads(raw)
-
-        if len(captions) != len(image_file):
-            raise ValueError(
-                f"For batch of {len(image_file)} images, expected {len(image_file)} captions but got {len(captions)}:\n{captions}"
+        if compatible_base_url:
+            return _generate_caption_compatible(
+                api_key=api_key,
+                base_url=compatible_base_url,
+                model=model,
+                system_prompt=system_prompt,
+                user_content=user_content,
+                expected_count=len(image_file),
             )
-
-        return captions
-
-    except Exception as e:
-        print("[generate_caption] Failed to get or parse caption:")
+        return _generate_caption_dashscope(
+            api_key=api_key,
+            model=model,
+            system_prompt=system_prompt,
+            user_content=user_content,
+            expected_count=len(image_file),
+            base_url=native_base_url,
+        )
+    except Exception:
+        print("[generate_caption] Failed to get or parse caption; halting evaluation to preserve correctness.")
         traceback.print_exc()
-        # 返回默认描述（防止程序崩溃）
-        return ["Description time out. [ServerError]"] * len(image_file)
-    
+        if os.environ.get("UAVON_ALLOW_CAPTION_FALLBACK", "").lower() in ("1", "true", "yes"):
+            return ["Description time out. [ServerError]"] * len(image_file)
+        raise

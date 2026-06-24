@@ -22,3 +22,14 @@ class _DefaultAirsimActionSettings(Dict):
     TURN_ANGLE = args.rotateAngle
    
 AirsimActionSettings: _DefaultAirsimActionSettings = _DefaultAirsimActionSettings()
+
+
+class AirsimActions(Enum):
+    forward = "forward"
+    left = "left"
+    right = "right"
+    ascend = "ascend"
+    descend = "descend"
+    rotl = "rotl"
+    rotr = "rotr"
+    stop = "stop"

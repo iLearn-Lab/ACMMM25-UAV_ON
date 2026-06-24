@@ -74,12 +74,14 @@ class ONAir(BaseModelWrapper):
             captions.extend(raw)
 
         print("generation captions time:", time.time()-start)
-      
+        all_depth_info = self.process_depth(depth_images=depth_images)
+
 
         for i in range(len(episodes)):
-            
+
             captions4 = captions[4*i:4*i+4]
-            
+            depth_info = all_depth_info[4*i:4*i+4]
+
             self.start_position[i] = episodes[i][-1]['start_position']
             
             quaternionr = airsim.Quaternionr(x_val=episodes[i][-1]['start_quaternionr'][0],
@@ -93,8 +95,7 @@ class ONAir(BaseModelWrapper):
             description = episodes[i][-1]['description']
             object_name = episodes[i][-1]['object_name']
             object_size = episodes[i][-1]['object_size']
-            depth_info = self.process_depth(depth_images=depth_images)
-            
+
             previous_position = episodes[i][-1]['pre_poses']
             move_distance = episodes[i][-1]['move_distance']
             AvgHeadingChange = episodes[i][-1]['avg_heading_changes']
@@ -266,7 +267,7 @@ class ONAir(BaseModelWrapper):
                     if fixed:
                         new_position = np.array([x, y, z]) + unit_vector * AirsimActionSettings.FORWARD_STEP_SIZE
                     else:
-                        new_position = np.array([x, y, z]) + unit_vector * step_size
+                        new_position = np.array([x, y, z]) + unit_vector * step_size[i]
 
                     if new_position[0] > x_max or new_position[0] < x_min or new_position[1] > y_max or new_position[1] < y_min:
                         new_actions[i] = 'rotl'
@@ -288,7 +289,7 @@ class ONAir(BaseModelWrapper):
                     if fixed:
                         new_position = np.array([x, y, z]) - unit_vector * AirsimActionSettings.LEFT_RIGHT_STEP_SIZE
                     else:
-                        new_position = np.array([x, y, z]) - unit_vector * step_size
+                        new_position = np.array([x, y, z]) - unit_vector * step_size[i]
                     
                     if new_position[0] > x_max or new_position[0] < x_min or new_position[1] > y_max or new_position[1] < y_min:
                         new_actions[i] = 'rotl'
@@ -309,7 +310,7 @@ class ONAir(BaseModelWrapper):
                     if fixed:
                         new_position = np.array([x, y, z]) + unit_vector * AirsimActionSettings.LEFT_RIGHT_STEP_SIZE
                     else:
-                        new_position = np.array([x, y, z]) + unit_vector * step_size
+                        new_position = np.array([x, y, z]) + unit_vector * step_size[i]
 
                     if new_position[0] > x_max or new_position[0] < x_min or new_position[1] > y_max or new_position[1] < y_min:
                         new_actions[i] = 'rotl'

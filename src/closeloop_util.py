@@ -40,7 +40,19 @@ def get_episode_by_id(episodes, target_id):
     返回：匹配的那个 dict，如果找不到返回 None
     """
     return next((ep for ep in episodes if ep.get('episode_id') == target_id), None)
-        
+
+_DATASET_INFO_CACHE = {}
+
+
+def get_episode_info_by_id(dataset_path, episode_id):
+    if dataset_path not in _DATASET_INFO_CACHE:
+        with open(dataset_path, 'r') as f:
+            infos = json.load(f)
+        _DATASET_INFO_CACHE[dataset_path] = {
+            item.get('episode_id'): item for item in infos
+        }
+    return _DATASET_INFO_CACHE[dataset_path].get(episode_id)
+
 def save_to_dataset_eval(episodes, path, ori_traj_dir, task_id, collision, prompts, action_list, steps_size):
     
     root_path = os.path.join(path)
@@ -57,9 +69,7 @@ def save_to_dataset_eval(episodes, path, ori_traj_dir, task_id, collision, promp
             f.write(f"\n[STEP {i} PROMPT]\n")
             f.write(f"{prompt}\n\n")
 
-    with open(os.path.join(args.dataset_path),'r') as f:
-        infos = json.load(f)
-    episode_info = get_episode_by_id(infos, task_id)
+    episode_info = get_episode_info_by_id(args.dataset_path, task_id)
     target_obj = os.path.join(path, 'object_description.json')
     with open(target_obj, 'w') as f:
         json.dump(episode_info, f, indent=2, ensure_ascii=False)
