@@ -44,6 +44,11 @@ class AirVLNENV:
         self.index_data = 0
         self.dataset_group_by_scene = True
         self.data = self._group_scenes()
+        if getattr(args, 'start_index', 0):
+            if args.start_index < 0 or args.start_index >= len(self.data):
+                raise ValueError(f"--start_index must be in [0, {len(self.data) - 1}], got {args.start_index}")
+            logger.warning('resume evaluation from grouped dataset index: {}'.format(args.start_index))
+            self.data = self.data[args.start_index:]
         logger.info('dataset grouped by scene, ')
         
         scenes = [item['map_name'] for item in self.data]
