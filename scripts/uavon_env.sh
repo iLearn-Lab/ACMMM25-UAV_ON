@@ -10,7 +10,12 @@
 #   python scripts/run_all_baselines.py --env_file scripts/uavon_env.sh ...
 
 # Python environment used for the current cluster setup.
-export UAVON_PYTHON="${UAVON_PYTHON:-/villa/sbx24-srt/miniconda3/envs/uavon/bin/python}"
+# Run `uv sync` from the repository root before sourcing this file.
+if [ -z "${UAVON_REPO_ROOT:-}" ]; then
+  UAVON_REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+fi
+export UAVON_REPO_ROOT
+export UAVON_PYTHON="${UAVON_PYTHON:-$UAVON_REPO_ROOT/.venv/bin/python}"
 
 # Dataset and environment roots discovered on this cluster.
 export UAVON_DATASET_PATH="${UAVON_DATASET_PATH:-/villa/li-hc23-srt/code/UAV/DATASET/SeenThings_test.json}"

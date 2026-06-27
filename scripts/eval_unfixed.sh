@@ -1,12 +1,16 @@
-cd "$(dirname "$0")/.."
-root_dir=.
-echo $PWD
+#!/usr/bin/env bash
+set -euo pipefail
 
-CUDA_VISIBLE_DEVICES=0 python -u $root_dir/src/eval_2.py \
+cd "$(dirname "$0")/.."
+source scripts/uavon_env.sh
+root_dir=.
+echo "$PWD"
+
+CUDA_VISIBLE_DEVICES=0 "$UAVON_PYTHON" -u "$root_dir/src/eval_2.py" \
     --maxActions 150 \
-    --eval_save_path $root_dir/unfixed_logs/scene \
+    --eval_save_path "$root_dir/unfixed_logs/scene" \
     --dataset_path your/dataset/path \
-    --is_fixed  false\
+    --is_fixed false \
     --gpu_id 0 \
     --batchSize 1 \
     --simulator_tool_port 30000

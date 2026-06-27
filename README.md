@@ -53,10 +53,11 @@ Watch a full successful flight of our Aerial ObjectNav Agent in action:
 - **Step1: Install all dependencies**
 
     ```bash
-    conda create -n uavon python==3.8
-    conda activate uavon
-    pip install -r requirements.txt
+    uv python install 3.8
+    uv sync
     ```
+
+    `pyproject.toml` is the authoritative dependency source for the uv environment.
 
 - **Step2: Prepare the simulation environment**
 
@@ -98,7 +99,7 @@ Watch a full successful flight of our Aerial ObjectNav Agent in action:
   1.First, you should launch the AirSim environment server.
 
   ```bash
-  python airsim_plugin/AirVLNSimulatorServerTool.py --port=30000 --root_path= "your workspace path"
+  uv run python airsim_plugin/AirVLNSimulatorServerTool.py --port=30000 --root_path="your workspace path"
   ```
 
   2.Then, you can execute the bash script to run the simulator
@@ -116,8 +117,8 @@ Watch a full successful flight of our Aerial ObjectNav Agent in action:
   If you encounter the "**Ping returned false**" error and **no output in server console**, this is caused by the package version. You can run the following command:
 
   ```bash 
-  pip uninstall msgpack-python msgpack-rpc-python
-  pip install msgpack-rpc-python
+  uv pip uninstall msgpack-python msgpack-rpc-python
+  uv pip install msgpack-rpc-python
   ```
 
 
