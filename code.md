@@ -55,12 +55,7 @@ src/model_wrapper/beea_uavon/
 └── wrapper.py
 
 src/eval_beea_uavon.py
-src/model_wrapper/beea_uavon/train_dataset.py
-src/model_wrapper/beea_uavon/train_policy.py
-src/model_wrapper/beea_uavon/train_world_model.py
 scripts/eval_beea_uavon.sh
-scripts/train_beea_uavon_policy.sh
-scripts/train_beea_uavon_world_model.sh
 ```
 
 ## 3. Files to modify later
@@ -78,152 +73,9 @@ beea_uavon/candidates.py          primitive action candidates
 beea_uavon/graph_memory.py        continuous topological graph memory
 beea_uavon/visual_features.py     simple/clip/caption view features
 beea_uavon/safety.py              depth/bounds/loop safety masking
-beea_uavon/world_model.py         DCS + future predictor placeholder
-beea_uavon/train_dataset.py       UAV-ON trajectory/demonstration dataset builders
-beea_uavon/train_policy.py        supervised/DAgger-style policy finetuning entrypoint
-beea_uavon/train_world_model.py   optional lightweight PC-WM/future module training
 beea_uavon/scorer.py              interpretable candidate scorer
 beea_uavon/debug.py               debug serialization
 beea_uavon/wrapper.py             BaseModelWrapper-compatible entrypoint
-```
-
-## 5. Shared datatypes
-
-Target file: `src/model_wrapper/beea_uavon/types.py`
-
-```python
-from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
-
-import numpy as np
-
-
-VIEW_ORDER = ("front", "left", "right", "down")
-ACTION_SPACE = ("stop", "forward", "left", "right", "ascend", "descend", "rotl", "rotr")
-ACTION_TO_VIEW = {
-    "forward": "front",
-    "left": "left",
-    "right": "right",
-    "descend": "down",
-}
-
-
-@dataclass
-class UAVONState:
-    episode_index: int
-    episode_id: str
-    step: int
-    target_name: str
-    target_size: str
-    target_description: str
-    rgb_views: Dict[str, Any]
-    depth_views: Dict[str, Any]
-    current_position: np.ndarray
-    current_yaw: float
-    start_position: np.ndarray
-    start_yaw: float
-    previous_positions: List[np.ndarray]
-    previous_yaws: List[float]
-    previous_actions: List[str]
-    move_distance: float
-    avg_heading_change: float
-
-    @property
-    def target_text(self) -> str:
-        return "{} {} {}".format(
-            self.target_name or "",
-            self.target_size or "",
-            self.target_description or "",
-        ).strip()
-
-
-@dataclass
-class ViewFeature:
-    view_name: str
-    embedding: Optional[np.ndarray] = None
-    caption: Optional[str] = None
-    target_similarity: float = 0.0
-    brightness: float = 0.0
-    contrast: float = 0.0
-    depth_min: Optional[float] = None
-    depth_mean: Optional[float] = None
-    depth_max: Optional[float] = None
-    obstacle_ratio: float = 0.0
-
-
-@dataclass
-class UAVCandidate:
-    candidate_id: str
-    action: str
-    value: float
-    predicted_position: Optional[np.ndarray]
-    predicted_yaw: Optional[float]
-    source_view: Optional[str]
-    is_stop: bool = False
-    safety_allowed: bool = True
-    safety_reasons: List[str] = field(default_factory=list)
-
-
-@dataclass
-class GraphNode:
-    node_id: str
-    position: np.ndarray
-    yaw: float
-    step_first_seen: int
-    step_last_seen: int
-    visit_count: int = 0
-    best_visual_score: float = 0.0
-    last_action: Optional[str] = None
-    status: str = "frontier"  # visited/frontier/blocked
-    semantic_messages: List[np.ndarray] = field(default_factory=list)
-    world_messages: List[np.ndarray] = field(default_factory=list)
-
-
-@dataclass
-class GraphSummary:
-    current_node_id: str
-    num_nodes: int
-    num_frontiers: int
-    num_blocked: int
-    visit_count: int
-    frontier_bonus: float
-    revisit_penalty: float
-    nearby_best_visual_score: float
-
-
-@dataclass
-class FutureEstimate:
-    candidate_id: str
-    coverage_bonus: float = 0.0
-    revisit_risk: float = 0.0
-    safety_risk: float = 0.0
-    uncertainty: float = 0.0
-    notes: str = "heuristic_v1"
-
-
-@dataclass
-class CandidateScore:
-    candidate: UAVCandidate
-    total: float
-    visual_score: float = 0.0
-    graph_score: float = 0.0
-    future_score: float = 0.0
-    safety_score: float = 0.0
-    stop_score: float = 0.0
-    reasons: List[str] = field(default_factory=list)
-
-
-@dataclass
-class BEEADebugRecord:
-    episode_id: str
-    step: int
-    target: Dict[str, str]
-    selected_action: str
-    selected_value: float
-    feature_mode: str
-    graph: Dict[str, Any]
-    candidates: List[Dict[str, Any]]
-    communication_slots: Dict[str, Any]
 ```
 
 ## 6. Observation adapter
@@ -1190,178 +1042,39 @@ self.parser.add_argument("--beea_stop_threshold", type=float, default=0.24)
 self.parser.add_argument("--beea_search_radius", type=float, default=50.0)
 ```
 
-## 18. Training strategy and scripts
+## 18. Training path after runnable v1
 
-### Do we need BEEA-style pretraining?
+Training is **not required to run v1**. The v1 code should stay focused on the runnable AirSim integration:
 
-For this UAV-ON v1: **do not pretrain from scratch first**.
+1. observation adapter,
+2. primitive candidate generation,
+3. graph memory,
+4. visual feature extraction,
+5. safety masking,
+6. heuristic future estimate,
+7. candidate scoring,
+8. debug serialization,
+9. evaluator and shell wiring.
 
-Use the BEEA repo only as a reference. The first practical path is:
+Do not create training files as part of the first runnable v1 split. The eventual research goal is still a trained UAV-ON-native model that beats AOA-F/AOA-V/CLIP-H, but training code should come **after** the v1 wrapper runs and produces valid logs.
 
-1. Implement the BEEA-UAVON adapter and heuristic policy.
-2. Collect or reuse UAV-ON trajectories/logs.
-3. Finetune/train only the new UAV-ON modules on UAV-ON-formatted data:
-   - candidate scorer/policy head,
-   - optional visual feature projector,
-   - optional lightweight future/world-model head.
-4. Only consider large-scale pretraining later if there is enough UAV-specific trajectory data and the v1 adapter is already validated.
+Deferred training files for later work:
 
-Reasoning:
+```text
+src/model_wrapper/beea_uavon/train_dataset.py
+src/model_wrapper/beea_uavon/train_policy.py
+src/model_wrapper/beea_uavon/train_world_model.py
+scripts/train_beea_uavon_policy.sh
+scripts/train_beea_uavon_world_model.sh
+```
 
-- BEEA pretraining is built around MP3D/R2R/REVERIE/SOON/ScanQA/LLaVA data and discrete viewpoint graphs.
-- UAV-ON uses AirSim, continuous poses, four RGB-D cameras, and primitive action candidates.
-- Pretraining on BEEA directly would teach the wrong action/state abstraction unless we first build a UAV-ON-compatible dataset and adapter.
-- Finetuning the new UAV-specific modules after v1 implementation is much cheaper and tests the right interface.
-
-### Training data assumptions
-
-Do not depend on files under `BEEA/`. Build UAV-ON training data from one or more of:
+Later training should use UAV-ON-owned data only:
 
 - completed UAV-ON evaluation logs under `logs/`, `unfixed_logs/`, `CLIP_logs/`, or future `beea_uavon_logs/`,
 - oracle/pseudo-labels derived from dataset target positions and `getNextPosition()` candidate rollouts,
 - human/demo trajectories if available later.
 
-### Target file: `src/model_wrapper/beea_uavon/train_dataset.py`
-
-```python
-import json
-from dataclasses import dataclass
-from pathlib import Path
-from typing import Dict, Iterable, Iterator, List, Optional
-
-import numpy as np
-
-
-@dataclass
-class TrainingExample:
-    state_json: Dict
-    candidate_json: List[Dict]
-    target_action: str
-    target_value: float
-    target_stop: bool
-    weight: float = 1.0
-
-
-class UAVONTrajectoryDataset:
-    """Build supervised examples from UAV-ON saved trajectory folders.
-
-    This is intentionally independent of BEEA/ datasets. It consumes UAV-ON's
-    own `log/trajectory.jsonl`, `prompt_info.txt`, and `object_description.json`
-    folders produced by EvalBatchState.
-    """
-
-    def __init__(self, roots: List[str]):
-        self.roots = [Path(root) for root in roots]
-        self.examples = list(self._load_examples())
-
-    def __len__(self):
-        return len(self.examples)
-
-    def __getitem__(self, index):
-        return self.examples[index]
-
-    def _load_examples(self) -> Iterator[TrainingExample]:
-        for root in self.roots:
-            for traj_path in root.rglob("log/trajectory.jsonl"):
-                yield from self._load_trajectory(traj_path)
-
-    def _load_trajectory(self, traj_path: Path) -> Iterator[TrainingExample]:
-        rows = []
-        with traj_path.open("r") as f:
-            for line in f:
-                if line.strip():
-                    rows.append(json.loads(line))
-        for row in rows:
-            action = row.get("action")
-            if not action:
-                continue
-            yield TrainingExample(
-                state_json=row,
-                candidate_json=[],
-                target_action=str(action),
-                target_value=float(row.get("steps_size", 0.0) or 0.0),
-                target_stop=(action == "stop"),
-                weight=1.0,
-            )
-```
-
-### Target file: `src/model_wrapper/beea_uavon/train_policy.py`
-
-```python
-import argparse
-
-
-def main():
-    parser = argparse.ArgumentParser(description="Finetune BEEA-UAVON policy/scorer on UAV-ON trajectories.")
-    parser.add_argument("--train_roots", nargs="+", required=True)
-    parser.add_argument("--output_dir", required=True)
-    parser.add_argument("--feature_mode", default="simple", choices=["simple", "clip", "caption"])
-    parser.add_argument("--epochs", type=int, default=5)
-    parser.add_argument("--lr", type=float, default=1e-4)
-    args = parser.parse_args()
-
-    # V1 training target:
-    # - load UAVONTrajectoryDataset,
-    # - reconstruct adapter/candidate/graph features,
-    # - train a small scorer/head to predict logged or oracle action,
-    # - save only BEEA-UAVON weights/config under output_dir.
-    # No BEEA/ code or checkpoints are modified.
-    raise NotImplementedError("Draft only: implement after adapter files are materialized.")
-
-
-if __name__ == "__main__":
-    main()
-```
-
-### Target file: `src/model_wrapper/beea_uavon/train_world_model.py`
-
-```python
-import argparse
-
-
-def main():
-    parser = argparse.ArgumentParser(description="Train optional BEEA-UAVON future/world-model head.")
-    parser.add_argument("--train_roots", nargs="+", required=True)
-    parser.add_argument("--output_dir", required=True)
-    parser.add_argument("--epochs", type=int, default=5)
-    parser.add_argument("--lr", type=float, default=1e-4)
-    args = parser.parse_args()
-
-    # Optional v1.5 target:
-    # - predict next-step view/semantic feature from current state + action,
-    # - optimize L2/cosine loss over UAV-ON trajectory feature sequences,
-    # - use uncertainty/rollout value in FuturePredictor.
-    # This is not needed before v1 evaluation works.
-    raise NotImplementedError("Draft only: implement after v1 policy path is stable.")
-
-
-if __name__ == "__main__":
-    main()
-```
-
-### Target shell drafts
-
-```bash
-# scripts/train_beea_uavon_policy.sh
-#!/usr/bin/env bash
-set -euo pipefail
-cd "$(dirname "$0")/.."
-source scripts/uavon_env.sh
-"$UAVON_PYTHON" -u src/model_wrapper/beea_uavon/train_policy.py \
-  --train_roots "${UAVON_TRAIN_LOG_ROOT:-./logs}" \
-  --output_dir "${UAVON_BEEA_POLICY_OUT:-./checkpoints/beea_uavon_policy}"
-```
-
-```bash
-# scripts/train_beea_uavon_world_model.sh
-#!/usr/bin/env bash
-set -euo pipefail
-cd "$(dirname "$0")/.."
-source scripts/uavon_env.sh
-"$UAVON_PYTHON" -u src/model_wrapper/beea_uavon/train_world_model.py \
-  --train_roots "${UAVON_TRAIN_LOG_ROOT:-./logs}" \
-  --output_dir "${UAVON_BEEA_WM_OUT:-./checkpoints/beea_uavon_world_model}"
-```
+Do not depend on or modify files under `BEEA/`.
 
 ## 19. Verification commands
 
