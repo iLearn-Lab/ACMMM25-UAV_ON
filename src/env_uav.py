@@ -22,6 +22,9 @@ from utils.env_utils_uav import SimState, getNextPosition
 from utils.env_vector_uav import VectorEnvUtil
 
 
+def _safe_task_component(value):
+    return ''.join(ch if ch.isalnum() or ch in '_.-' else '_' for ch in str(value))
+
 
 class AirVLNENV:
     def __init__(self, batch_size=8, 
@@ -44,6 +47,11 @@ class AirVLNENV:
         self.index_data = 0
         self.dataset_group_by_scene = True
         self.data = self._group_scenes()
+        if getattr(args, 'start_index', 0):
+            if args.start_index < 0 or args.start_index >= len(self.data):
+                raise ValueError(f"--start_index must be in [0, {len(self.data) - 1}], got {args.start_index}")
+            logger.warning('resume evaluation from grouped dataset index: {}'.format(args.start_index))
+            self.data = self.data[args.start_index:]
         logger.info('dataset grouped by scene, ')
         
         scenes = [item['map_name'] for item in self.data]
@@ -75,7 +83,9 @@ class AirVLNENV:
             traj_info['distance_to_target'] = item['info']['euclidean_distance']
             traj_info['trajectory_dir'] = trajectory_path
             traj_info['size'] = item['size']
-            traj_info['task_id'] = item['episode_id']
+            traj_info['dataset_index'] = index
+            traj_info['episode_id'] = item['episode_id']
+            traj_info['task_id'] = f"{index}_episode_{_safe_task_component(item['episode_id'])}"
             #traj_info['instruction'] = item['instruction']
             data.append(traj_info)
         return data

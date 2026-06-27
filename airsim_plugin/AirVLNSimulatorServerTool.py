@@ -211,6 +211,79 @@ env_exec_path_dict = {
     }
 }
 
+for _env_info in env_exec_path_dict.values():
+    _env_info.setdefault('env_root', 'TEST_ENVS')
+
+env_exec_path_dict.update({
+    "BrushifyUrban_TrainSets": {
+        'bash_name': 'BrushifyUrban',
+        'exec_path': 'BrushifyUrban',
+        'env_root': 'TRAIN_ENVS',
+    },
+    "CabinLake_TrainSets": {
+        'bash_name': 'CabinLake',
+        'exec_path': 'CabinLake',
+        'env_root': 'TRAIN_ENVS',
+    },
+    "CityPark_TrainSets": {
+        'bash_name': 'CityPark',
+        'exec_path': 'CityPark',
+        'env_root': 'TRAIN_ENVS',
+    },
+    "DownTown_train": {
+        'bash_name': 'DownTown1',
+        'exec_path': 'DownTown',
+        'env_root': 'TRAIN_ENVS',
+    },
+    "ModularNeighborhood_TrainSets": {
+        'bash_name': 'NewNeighborhood',
+        'exec_path': 'Neighborhood',
+        'env_root': 'TRAIN_ENVS',
+    },
+    "Slum_train": {
+        'bash_name': 'slum1',
+        'exec_path': 'Slum',
+        'env_root': 'TRAIN_ENVS',
+    },
+    "UrbanJapan_TrainSets": {
+        'bash_name': 'UrbanJapan',
+        'exec_path': 'UrbanJapan',
+        'env_root': 'TRAIN_ENVS',
+    },
+    "Venice_train": {
+        'bash_name': 'vinice_new1',
+        'exec_path': 'Venice',
+        'env_root': 'TRAIN_ENVS',
+    },
+    "WesternTown_train": {
+        'bash_name': 'WesternTown1',
+        'exec_path': 'WesternTown',
+        'env_root': 'TRAIN_ENVS',
+    },
+    "WinterTown_train": {
+        'bash_name': 'WinterTown1',
+        'exec_path': 'WinterTown',
+        'env_root': 'TRAIN_ENVS',
+    },
+})
+
+
+def resolve_env_script(env_info):
+    candidates = []
+    env_root = env_info.get('env_root')
+    if env_root:
+        candidates.append(os.path.join(args.root_path, env_root, env_info['exec_path'], env_info['bash_name'] + '.sh'))
+    candidates.append(os.path.join(args.root_path, env_info['exec_path'], env_info['bash_name'] + '.sh'))
+    for prefix in ('TEST_ENVS', 'TRAIN_ENVS'):
+        if prefix != env_root:
+            candidates.append(os.path.join(args.root_path, prefix, env_info['exec_path'], env_info['bash_name'] + '.sh'))
+
+    for candidate in candidates:
+        if os.path.exists(candidate):
+            return candidate
+    print('can not find scene script, tried: {}'.format(candidates))
+    return candidates[0]
+
 def create_drones(drone_num_per_env=1, show_scene=False, uav_mode=True) -> dict:
     airsim_settings = copy.deepcopy(AIRSIM_SETTINGS_TEMPLATE)
     return airsim_settings
@@ -410,7 +483,7 @@ class EventHandler(object):
             
             if scen_id in env_exec_path_dict:
                 env_info = env_exec_path_dict.get(scen_id)
-                res = os.path.join(args.root_path, env_info['exec_path'], env_info['bash_name'] + '.sh')
+                res = resolve_env_script(env_info)
                 choose_env_exe_paths.append(res)
             else:
                 prefix_flag = False
@@ -418,7 +491,7 @@ class EventHandler(object):
                     if str(scen_id).startswith(map_name):
                         prefix_flag = True
                         env_info = env_exec_path_dict.get(map_name)
-                        res = os.path.join(args.root_path, env_info['exec_path'], env_info['bash_name'] + '.sh')
+                        res = resolve_env_script(env_info)
                         choose_env_exe_paths.append(res)
                 if not prefix_flag:
                     print(f'can not find scene file: {scen_id}')
@@ -479,8 +552,8 @@ class EventHandler(object):
         
         scene_id, gpu_id = self.port_to_scene[port]
         env_info = env_exec_path_dict.get(scene_id)
-        env_path = os.path.join(args.root_path, env_info['exec_path'], env_info['bash_name'] + '.sh')
-    
+        env_path = resolve_env_script(env_info)
+
 
         subprocess_execute = "bash {} -RenderOffscreen -NoSound -NoVSync -GraphicsAdapter={} -settings={} ".format(
                     env_path,

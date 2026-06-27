@@ -24,3 +24,24 @@ method/
 # Optional: Ignore logs or temp files
 *.log
 *.jsonl
+
+# Local environment files may contain API keys.
+.env
+.env.*
+*.env.local
+
+__pycache__
+
+#results
+baseline_runs
+data
+
+# reference repo
+BEEA
+
+# files for coding agent
+BEEA.pdf
+UAVON.pdf
+CLAUDE.md 
+prompt.md 
+WORKLOG.md

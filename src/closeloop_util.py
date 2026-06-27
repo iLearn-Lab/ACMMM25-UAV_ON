@@ -40,9 +40,32 @@ def get_episode_by_id(episodes, target_id):
     返回：匹配的那个 dict，如果找不到返回 None
     """
     return next((ep for ep in episodes if ep.get('episode_id') == target_id), None)
-        
-def save_to_dataset_eval(episodes, path, ori_traj_dir, task_id, collision, prompts, action_list, steps_size):
-    
+
+_DATASET_INFO_CACHE = {}
+_DATASET_ROWS_CACHE = {}
+
+
+def get_episode_info_by_index(dataset_path, dataset_index):
+    if dataset_path not in _DATASET_ROWS_CACHE:
+        with open(dataset_path, 'r') as f:
+            _DATASET_ROWS_CACHE[dataset_path] = json.load(f)
+    rows = _DATASET_ROWS_CACHE[dataset_path]
+    if dataset_index is None or dataset_index < 0 or dataset_index >= len(rows):
+        return None
+    return rows[dataset_index]
+
+
+def get_episode_info_by_id(dataset_path, episode_id):
+    if dataset_path not in _DATASET_INFO_CACHE:
+        with open(dataset_path, 'r') as f:
+            infos = json.load(f)
+        _DATASET_INFO_CACHE[dataset_path] = {
+            item.get('episode_id'): item for item in infos
+        }
+    return _DATASET_INFO_CACHE[dataset_path].get(episode_id)
+
+def save_to_dataset_eval(episodes, path, ori_traj_dir, task_id, dataset_index, collision, prompts, action_list, steps_size):
+
     root_path = os.path.join(path)
     if not os.path.exists(root_path):
         os.makedirs(root_path)
@@ -57,9 +80,7 @@ def save_to_dataset_eval(episodes, path, ori_traj_dir, task_id, collision, promp
             f.write(f"\n[STEP {i} PROMPT]\n")
             f.write(f"{prompt}\n\n")
 
-    with open(os.path.join(args.dataset_path),'r') as f:
-        infos = json.load(f)
-    episode_info = get_episode_by_id(infos, task_id)
+    episode_info = get_episode_info_by_index(args.dataset_path, dataset_index)
     target_obj = os.path.join(path, 'object_description.json')
     with open(target_obj, 'w') as f:
         json.dump(episode_info, f, indent=2, ensure_ascii=False)
@@ -136,6 +157,7 @@ class EvalBatchState:
         self.save_eval_path = save_eval_path
         self.ori_data_dirs = [b['trajectory_dir'] for b in env_batchs]
         self.task_id = [b['task_id'] for b in env_batchs]
+        self.dataset_index = [b['dataset_index'] for b in env_batchs]
         self.dones = [False] * batch_size
         self.predict_dones = [False] * batch_size
         self.collisions = [[] for _ in range(batch_size)]
@@ -233,7 +255,7 @@ class EvalBatchState:
                 full_traj = self.eval_env.sim_states[i].trajectory
                 self.trajectory[i] = copy.deepcopy(full_traj)
                 
-                save_to_dataset_eval(self.trajectory[i], new_traj_dir, self.ori_data_dirs[i], self.task_id[i], self.collisions[i], self.user_prompt[i], self.action_list[i], self.steps_size[i])
+                save_to_dataset_eval(self.trajectory[i], new_traj_dir, self.ori_data_dirs[i], self.task_id[i], self.dataset_index[i], self.collisions[i], self.user_prompt[i], self.action_list[i], self.steps_size[i])
                 self.skips[i] = True
                 print(i, " has finished!")
         return np.array(self.skips).all()
