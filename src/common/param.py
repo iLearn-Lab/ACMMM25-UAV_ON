@@ -46,6 +46,10 @@ class Param:
         self.parser.add_argument("--generation_model_path", type=str, default='Qwen/Qwen2.5-VL-7B-Instruct')
         self.parser.add_argument("--eval_save_path", type=str, default='./logs/eval', help="path to save the results")
         self.parser.add_argument("--start_index", type=int, default=0, help="0-based dataset index to resume evaluation from")
+        self.parser.add_argument("--beea_feature_mode", type=str, default="simple", choices=["simple", "clip", "caption"])
+        self.parser.add_argument("--beea_debug", type=str2bool, default=True)
+        self.parser.add_argument("--beea_stop_threshold", type=float, default=0.24)
+        self.parser.add_argument("--beea_search_radius", type=float, default=50.0)
 
         self.args = self.parser.parse_args()
 
