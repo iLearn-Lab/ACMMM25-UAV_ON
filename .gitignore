@@ -37,7 +37,7 @@ baseline_runs
 data
 
 # reference repo
-BEEA
+/BEEA/
 
 # files for coding agent
 BEEA.pdf
