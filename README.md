@@ -5,9 +5,17 @@
 
 ## Notes
 
-We are currently collecting feedback to help improve this work. A major v2.0 release is planned in the next 2–3 months, and we would greatly appreciate your input in shaping its development and improvement.
+### UAV-ON 1.0 Environment Note ###
 
-Please share your suggestions and comments through the following form: [Feedback Form](https://forms.gle/wQ8Ypw2x2kUb18XVA)
+We have identified issues in four UAV-ON 1.0 environments:
+
+1. CityPark and BrushifyRoad: In the packaged scenes, AirSim’s DepthPerspective and DepthPlanar outputs remain at approximately 1.0 m and do not reflect the scene geometry.
+
+2. Slum: Fog becomes unexpectedly dense in AirSim after packaging, reducing visibility.
+
+3. DownTown: Some surfaces of building are visible in RGB images, but their depth cannot be reliably obtained through DepthPerspective.
+
+We recommend using the remaining ten environments for development and evaluation with UAV-ON 1.0. We expect to release UAV-ON 2.0 around December 2026 with these issues addressed.
 
 ## Known Issue: Bad UAV Spawn Cases
 
