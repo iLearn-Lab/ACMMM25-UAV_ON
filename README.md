@@ -15,7 +15,7 @@ We have identified issues in four UAV-ON 1.0 environments:
 
 3. DownTown: Some surfaces of building are visible in RGB images, but their depth cannot be reliably obtained through DepthPerspective.
 
-We recommend using the remaining ten environments for development and evaluation with UAV-ON 1.0. We expect to release UAV-ON 2.0 around December 2026 with these issues addressed.
+We recommend using the remaining ten environments for development and evaluation with UAV-ON 1.0. We are actively developing UAV-ON 2.0 to address these limitations. The new benchmark, dataset, and code will be made publicly available in the future.
 
 ## Known Issue: Bad UAV Spawn Cases
 
