@@ -106,7 +106,7 @@ Watch a full successful flight of our Aerial ObjectNav Agent in action:
   1.First, you should launch the AirSim environment server.
 
   ```bash
-  python airsim_plugin/AirVLNSimulatorServerTool.py --port=30000 --root_path= "your workspace path"
+  python airsim_plugin/AirVLNSimulatorServerTool.py --port=30000 --root_path "your workspace path"
   ```
 
   2.Then, you can execute the bash script to run the simulator
